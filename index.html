@@ -611,6 +611,14 @@
                 <input type="text" id="search" placeholder="Title or author..." oninput="filterBooks()">
             </div>
 
+            <div class="filter-group">
+                <label for="sort">Sort:</label>
+                <select id="sort" onchange="filterBooks()">
+                    <option value="default">Default</option>
+                    <option value="rating">Rating (highest first)</option>
+                </select>
+            </div>
+
             <div class="results-count" id="resultsCount">
                 Loading...
             </div>
@@ -632,7 +640,6 @@
         let filteredBooks = [];
         let currentView = 'shelf';
         let sharePageIndex = 0;
-        let shareSortByRating = false;
 
         // Initialize with pre-loaded books - This will be populated from localStorage or defaults
         const INITIAL_BOOKS = []; // Books will be loaded from localStorage or synced
@@ -696,15 +703,21 @@
             const ratingFilter = document.getElementById('rating').value;
             const searchFilter = document.getElementById('search').value.toLowerCase();
 
+            const sortFilter = document.getElementById('sort').value;
+
             filteredBooks = allBooks.filter(book => {
                 const matchesYear = yearFilter === 'all' || book.year === parseInt(yearFilter);
                 const matchesRating = ratingFilter === 'all' || book.rating >= parseInt(ratingFilter);
-                const matchesSearch = searchFilter === '' || 
-                    book.title.toLowerCase().includes(searchFilter) || 
+                const matchesSearch = searchFilter === '' ||
+                    book.title.toLowerCase().includes(searchFilter) ||
                     book.author.toLowerCase().includes(searchFilter);
-                
+
                 return matchesYear && matchesRating && matchesSearch;
             });
+
+            if (sortFilter === 'rating') {
+                filteredBooks = [...filteredBooks].sort((a, b) => (b.rating || 0) - (a.rating || 0));
+            }
 
             document.getElementById('resultsCount').textContent = 
                 `Showing ${filteredBooks.length} of ${allBooks.length} books`;
@@ -714,8 +727,7 @@
 
         function setView(view) {
             currentView = view;
-            if (view === 'share') { sharePageIndex = 0; }
-            else { shareSortByRating = false; }
+            if (view === 'share') sharePageIndex = 0;
             const buttons = document.querySelectorAll('.view-toggle button');
             buttons.forEach(btn => btn.classList.remove('active'));
             event.target.classList.add('active');
@@ -773,34 +785,18 @@
             }
         }
 
-        function toggleShareSort() {
-            shareSortByRating = !shareSortByRating;
-            sharePageIndex = 0;
-            renderShareView(document.getElementById('bookDisplay'));
-        }
-
         function renderShareView(display) {
             display.className = 'share-container';
             display.innerHTML = '';
             const PAGE_SIZE = 12;
-
-            const sortedBooks = shareSortByRating
-                ? [...filteredBooks].sort((a, b) => (b.rating || 0) - (a.rating || 0))
-                : filteredBooks;
-
-            const totalPages = Math.ceil(sortedBooks.length / PAGE_SIZE);
+            const totalPages = Math.ceil(filteredBooks.length / PAGE_SIZE);
             const start = sharePageIndex * PAGE_SIZE;
-            const pageBooks = sortedBooks.slice(start, start + PAGE_SIZE);
+            const pageBooks = filteredBooks.slice(start, start + PAGE_SIZE);
 
             const hint = document.createElement('p');
             hint.className = 'share-hint';
             hint.textContent = `Page ${sharePageIndex + 1} of ${totalPages} · Screenshot the grid below to share`;
             display.appendChild(hint);
-
-            const sortBar = document.createElement('div');
-            sortBar.style.cssText = 'text-align:center; margin-bottom:0.75rem;';
-            sortBar.innerHTML = `<button class="ctrl-link" onclick="toggleShareSort()" style="${shareSortByRating ? 'color:#3d2b1f; font-weight:600; border-bottom-color:#9c7e6a;' : ''}">Sort by Rating ${shareSortByRating ? '(highest first) ✕' : '↓'}</button>`;
-            display.appendChild(sortBar);
 
             const grid = document.createElement('div');
             grid.className = 'share-grid';
@@ -827,7 +823,7 @@
             nav.innerHTML = `
                 <button class="ctrl-link" onclick="shareNav(-1)"
                     ${prevDisabled ? 'disabled style="opacity:0.3;cursor:default"' : ''}>← Prev</button>
-                <span>${sortedBooks.length} books total</span>
+                <span>${filteredBooks.length} books total</span>
                 <button class="ctrl-link" onclick="shareNav(1)"
                     ${nextDisabled ? 'disabled style="opacity:0.3;cursor:default"' : ''}>Next →</button>`;
             display.appendChild(nav);
