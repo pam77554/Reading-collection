@@ -617,6 +617,7 @@
                     <option value="default">Default</option>
                     <option value="rating">Rating (highest first)</option>
                     <option value="date">Date read (most recent first)</option>
+                    <option value="rating-then-date">Rating, then most recent first</option>
                 </select>
             </div>
 
@@ -723,6 +724,12 @@
                     const da = new Date(a.dateRead || 0);
                     const db = new Date(b.dateRead || 0);
                     return db - da;
+                });
+            } else if (sortFilter === 'rating-then-date') {
+                filteredBooks = [...filteredBooks].sort((a, b) => {
+                    const ratingDiff = (b.rating || 0) - (a.rating || 0);
+                    if (ratingDiff !== 0) return ratingDiff;
+                    return new Date(b.dateRead || 0) - new Date(a.dateRead || 0);
                 });
             }
 
