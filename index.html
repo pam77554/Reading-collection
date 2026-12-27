@@ -616,6 +616,7 @@
                 <select id="sort" onchange="filterBooks()">
                     <option value="default">Default</option>
                     <option value="rating">Rating (highest first)</option>
+                    <option value="date">Date read (most recent first)</option>
                 </select>
             </div>
 
@@ -717,6 +718,12 @@
 
             if (sortFilter === 'rating') {
                 filteredBooks = [...filteredBooks].sort((a, b) => (b.rating || 0) - (a.rating || 0));
+            } else if (sortFilter === 'date') {
+                filteredBooks = [...filteredBooks].sort((a, b) => {
+                    const da = new Date(a.dateRead || 0);
+                    const db = new Date(b.dateRead || 0);
+                    return db - da;
+                });
             }
 
             document.getElementById('resultsCount').textContent = 
