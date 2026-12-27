@@ -827,17 +827,27 @@
             nav.className = 'share-nav';
             const prevDisabled = sharePageIndex === 0;
             const nextDisabled = sharePageIndex >= totalPages - 1;
+            const disabledStyle = 'opacity:0.3;cursor:default';
             nav.innerHTML = `
+                <button class="ctrl-link" onclick="shareNavTo(0)"
+                    ${prevDisabled ? `disabled style="${disabledStyle}"` : ''}>« First</button>
                 <button class="ctrl-link" onclick="shareNav(-1)"
-                    ${prevDisabled ? 'disabled style="opacity:0.3;cursor:default"' : ''}>← Prev</button>
-                <span>${filteredBooks.length} books total</span>
+                    ${prevDisabled ? `disabled style="${disabledStyle}"` : ''}>← Prev</button>
+                <span>Page ${sharePageIndex + 1} of ${totalPages} · ${filteredBooks.length} books</span>
                 <button class="ctrl-link" onclick="shareNav(1)"
-                    ${nextDisabled ? 'disabled style="opacity:0.3;cursor:default"' : ''}>Next →</button>`;
+                    ${nextDisabled ? `disabled style="${disabledStyle}"` : ''}>Next →</button>
+                <button class="ctrl-link" onclick="shareNavTo(${totalPages - 1})"
+                    ${nextDisabled ? `disabled style="${disabledStyle}"` : ''}>Last »</button>`;
             display.appendChild(nav);
         }
 
         function shareNav(dir) {
             sharePageIndex += dir;
+            renderShareView(document.getElementById('bookDisplay'));
+        }
+
+        function shareNavTo(page) {
+            sharePageIndex = page;
             renderShareView(document.getElementById('bookDisplay'));
         }
 
