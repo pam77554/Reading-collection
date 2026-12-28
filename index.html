@@ -1322,8 +1322,9 @@
             display.className = 'wooden-shelf-container';
             display.innerHTML = '';
             // Fit as many books on each shelf as the screen allows (about 100px each).
-            const shelfWidth = display.clientWidth - 70;
-            const perBook = window.innerWidth <= 768 ? 96 : 120;
+            const small = window.innerWidth <= 768;
+            const shelfWidth = display.clientWidth - (small ? 40 : 70);
+            const perBook = small ? 92 : 120;
             const BOOKS_PER_SHELF = Math.max(2, Math.floor(shelfWidth / perBook));
 
             // One "brass plate" per year when grouping, otherwise one long run.
