@@ -854,8 +854,12 @@
             .controls { position: static; padding: 1rem; }
             .search-row { flex-direction: column; align-items: stretch; }
             .filters { gap: 0.6rem; }
-            .filter-group { flex: 1 1 45%; }
-            .filter-group select { width: 100%; }
+            .filter-group { flex: 1 1 100%; }
+            .filter-group label { width: 4rem; flex-shrink: 0; }
+            .filter-group select { flex: 1; min-width: 0; }
+            .stat { padding: 0.9rem 0.6rem 0.8rem; }
+            .stat-value { font-size: 1.8rem; }
+            .stat-value.small { white-space: normal; font-size: 1.1rem; line-height: 1.25; min-height: 2.25rem; display: flex; align-items: center; justify-content: center; }
             .results-count { margin-left: 0; width: 100%; text-align: center; }
             .view-toggle { display: flex; }
             .view-toggle button { flex: 1 1 45%; justify-content: center; padding: 0.5rem 0.6rem; }
@@ -1066,6 +1070,19 @@
             return parts.length === 2 && parts[1] ? `${parts[1]} ${parts[0]}` : name;
         }
 
+        // "The Surgeon (Rizzoli & Isles, #1)" -> main "The Surgeon", series "Rizzoli & Isles, #1"
+        function splitTitle(title) {
+            const m = (title || '').match(/^(.*\S)\s*\(([^()]*#[^()]*)\)\s*$/);
+            return m ? { main: m[1], series: m[2] } : { main: title || '', series: '' };
+        }
+
+        function clearFilters() {
+            document.getElementById('search').value = '';
+            document.getElementById('year').value = 'all';
+            document.getElementById('rating').value = 'all';
+            filterBooks();
+        }
+
         function starsHtml(rating) {
             if (!rating) return '';
             return '★'.repeat(rating) + `<span class="off">${'★'.repeat(5 - rating)}</span>`;
@@ -1180,7 +1197,7 @@
                 if (allBooks.length === 0) {
                     display.innerHTML = `<div class="no-results">${icon}<p>The shelves are empty for now</p><p>Use “Manual Sync Instructions” at the bottom of the page to bring your books in.</p></div>`;
                 } else {
-                    display.innerHTML = `<div class="no-results">${icon}<p>No books match that search</p><p>Try a different word, or set the year and rating back to “All”.</p></div>`;
+                    display.innerHTML = `<div class="no-results">${icon}<p>No books match that search</p><p>Try a different word, or start fresh.</p><button class="pill-btn" onclick="clearFilters()">Show all books</button></div>`;
                 }
                 return;
             }
@@ -1200,10 +1217,21 @@
             display.className = 'wooden-shelf-container';
             display.innerHTML = '';
             // Fit as many books on each shelf as the screen allows (about 100px each).
-            const shelfWidth = display.clientWidth - 60;
-            const BOOKS_PER_SHELF = Math.max(3, Math.floor(shelfWidth / 102));
-            for (let i = 0; i < filteredBooks.length; i += BOOKS_PER_SHELF) {
-                const chunk = filteredBooks.slice(i, i + BOOKS_PER_SHELF);
+            const shelfWidth = display.clientWidth - 70;
+            const perBook = window.innerWidth <= 768 ? 96 : 120;
+            const BOOKS_PER_SHELF = Math.max(2, Math.floor(shelfWidth / perBook));
+
+            // One "brass plate" per year when grouping, otherwise one long run.
+            const sets = shouldGroup() ? groupByYear(filteredBooks) : [[null, filteredBooks]];
+            sets.forEach(([year, books]) => {
+            if (year !== null) {
+                const plate = document.createElement('div');
+                plate.className = 'shelf-plate';
+                plate.innerHTML = `<span>${year}</span><em>${books.length} ${books.length === 1 ? 'book' : 'books'}</em>`;
+                display.appendChild(plate);
+            }
+            for (let i = 0; i < books.length; i += BOOKS_PER_SHELF) {
+                const chunk = books.slice(i, i + BOOKS_PER_SHELF);
                 const row = document.createElement('div');
                 row.className = 'shelf-row';
                 const booksDiv = document.createElement('div');
@@ -1223,6 +1251,7 @@
                 row.appendChild(plank);
                 display.appendChild(row);
             }
+            });
         }
 
         function renderShareView(display) {
@@ -1255,17 +1284,21 @@
                 bookEl.innerHTML = `
                     <img src="${bigCover(book.coverUrl) || NO_COVER}" alt="${escapeHtml(book.title)}"
                         onerror="this.onerror=null;this.src=NO_COVER">
-                    <div class="share-book-title">${starsHtml(book.rating) || '&nbsp;'}</div>`;
+                    <div class="share-book-title">${starsHtml(book.rating) || '<span class="not-rated">not rated</span>'}</div>`;
                 grid.appendChild(bookEl);
             });
             card.appendChild(grid);
+            const sign = document.createElement('div');
+            sign.className = 'share-sign';
+            sign.textContent = `from my bookshelf · ${new Date().toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}`;
+            card.appendChild(sign);
             display.appendChild(card);
 
             const nav = document.createElement('div');
             nav.className = 'share-nav';
             const prevDisabled = sharePageIndex === 0;
             const nextDisabled = sharePageIndex >= totalPages - 1;
-            const disabledStyle = 'opacity:0.3;cursor:default';
+            const disabledStyle = 'opacity:0.45;cursor:default';
             nav.innerHTML = `
                 <button class="ctrl-link" onclick="shareNavTo(0)"
                     ${prevDisabled ? `disabled style="${disabledStyle}"` : ''}>« First</button>
@@ -1312,7 +1345,8 @@
                                  onerror="this.onerror=null;this.src=NO_COVER">
                         </div>
                         <div class="book-meta">
-                            <div class="book-title">${escapeHtml(book.title)}</div>
+                            <div class="book-title">${escapeHtml(splitTitle(book.title).main)}</div>
+                            ${splitTitle(book.title).series ? `<div class="book-series">${escapeHtml(splitTitle(book.title).series)}</div>` : ''}
                             <div class="book-author">${escapeHtml(prettyAuthor(book.author))}</div>
                             ${book.rating > 0 ? `<div class="book-rating" aria-label="${book.rating} out of 5 stars">${starsHtml(book.rating)}</div>` : ''}
                         </div>
@@ -1544,6 +1578,21 @@ syncGoodreadsBooks();`;
 
             const yearRead = book.year || (book.dateRead ? (book.dateRead.match(/\d{4}/) || ['—'])[0] : '—');
 
+            // "the 3rd book she finished in 2026"
+            let placeLine = '';
+            if (book.year && book.dateRead && !isNaN(new Date(book.dateRead))) {
+                const sameYear = allBooks
+                    .filter(b => b.year === book.year && b.dateRead && !isNaN(new Date(b.dateRead)))
+                    .sort((a, b) => new Date(a.dateRead) - new Date(b.dateRead));
+                const n = sameYear.indexOf(book) + 1;
+                if (n > 0) {
+                    const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
+                    const ord = n + (s[(v - 20) % 10] || s[v] || s[0]);
+                    placeLine = `The ${ord} book finished in ${book.year}`;
+                }
+            }
+            const { main: mainTitle, series } = splitTitle(book.title);
+
             const overlay = document.createElement('div');
             overlay.className = 'modal-overlay';
             overlay.id = 'bookModalOverlay';
@@ -1553,8 +1602,9 @@ syncGoodreadsBooks();`;
                     <img class="modal-cover" src="${coverUrl}" alt="Cover of ${escapeHtml(book.title)}"
                          onerror="this.onerror=null;this.src=NO_COVER">
                     <div class="modal-info">
-                        ${book.rating === 5 ? '<div class="modal-eyebrow">a five-star favorite</div>' : ''}
-                        <div class="modal-title">${escapeHtml(book.title)}</div>
+                        ${book.rating === 5 ? '<div class="modal-eyebrow">♥ one of the five-star favorites</div>' : ''}
+                        <div class="modal-title">${escapeHtml(mainTitle)}</div>
+                        ${series ? `<div class="modal-series">${escapeHtml(series)}</div>` : ''}
                         <div class="modal-author">by ${escapeHtml(prettyAuthor(book.author))}</div>
                         <div class="modal-meta">
                             <div class="modal-meta-row">
